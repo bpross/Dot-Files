@@ -46,40 +46,6 @@
           "name": "Fusion · Code"
         }
       }
-    },
-    "local-llama": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "JJ's Basement",
-      "options": {
-        "baseURL": "http://192.168.20.10:3000/openai",
-        "apiKey": "{env:OPENWEBUI_API_KEY}"
-      },
-      "models": {
-        "Strix.deepseek-v4-flash": {
-          "name": "DeepSeek V4 Flash (Strix)",
-          "limit": { "context": 131072, "output": 8192 }
-        },
-        "Strix.deepseek-v4-pro": {
-          "name": "DeepSeek V4 Pro (Strix)",
-          "limit": { "context": 131072, "output": 8192 }
-        },
-        "3080.Ornith-1.0-9B": {
-          "name": "Ornith 1.0 9B \u2014 3080 (chat only)",
-          "limit": { "context": 131072, "output": 16384 }
-        },
-        "M1Std.Ornith-1.0-35B-Q4": {
-          "name": "Ornith 1.0 35B Q4 \u2014 M1 (chat only)",
-          "limit": { "context": 131072, "output": 16384 }
-        },
-        "5090.ornith-1.0-35b-Q4_K_M": {
-          "name": "Ornith 1.0 35B Q4_K_M \u2014 5090 (chat only)",
-          "limit": { "context": 131072, "output": 16384 }
-        },
-        "3090./mnt/models/unsloth/GLM-5.2-GGUF/UD-IQ2_M/GLM-5.2-UD-IQ2_M-00001-of-00006.gguf": {
-          "name": "GLM 5.2 UD-IQ2_M \u2014 3090 (chat only)",
-          "limit": { "context": 131072, "output": 16384 }
-        }
-      }
     }
   },
   // Context-cost controls. Added 2026-07-21 after session-retro showed
@@ -101,32 +67,14 @@
   // Global references — available in every project via @alias autocomplete.
   // Add a reference here for any repo you cross-reference frequently.
   // References with descriptions are auto-included in agent context.
-  "references": {
-    "events": {
-      "path": "~/github.com/moovfinancial/events",
-      "description": "Kafka event schemas and producer/consumer wiring. Use when modifying event producers/consumers or checking schema compatibility."
-    },
-    "agent-pipeline": {
-      "path": "~/github.com/moovfinancial/agent-pipeline",
-      "description": "Pipeline orchestrator for agent-pipeline runs. Use for babysit/run management, status checks, and pipeline debugging."
-    },
-    "go-libs": {
-      "path": "~/github.com/moovfinancial/go-libs",
-      "description": "Shared Go libraries (mhttp, mid, errors, mvalidation). Use when checking shared library APIs or patterns."
-    },
-    "transfers": {
-      "path": "~/github.com/moovfinancial/transfers",
-      "description": "Transfer orchestration service. Use when investigating transfer-level money movement or ledger interactions."
-    },
-    "card-gateway": {
-      "path": "~/github.com/moovfinancial/card-gateway",
-      "description": "Card gateway service. Use when investigating card payment flows or card-gateway integration."
-    },
-    "notifications": {
-      "path": "~/github.com/moovfinancial/notifications",
-      "description": "Notification service (SMS/email via Kafka). Use when modifying notifier events or notification delivery."
-    }
-  },
+  // Example:
+  //   "references": {
+  //     "shared-lib": {
+  //       "path": "~/github.com/myorg/shared-lib",
+  //       "description": "Shared libraries. Use when checking shared APIs or patterns."
+  //     }
+  //   }
+  "references": {},
   // allow the everyday allow-list translated from ~/.claude/settings.json.
   // Last matching rule wins.
   "permission": {
@@ -223,8 +171,6 @@
       ".secrets/**": "deny",
       "**/secrets/**": "deny",
       "**/.secrets/**": "deny",
-      // env.go is source, not a secret — keep readable
-      "**/env.go": "allow",
       // Host-specific sensitive dirs & shell history
       "/Users/benross/.aws/**": "deny",
       "/Users/benross/.azure/**": "deny",
@@ -244,35 +190,19 @@
     },
     // Skills: deny by default, allowlist only what's used.
     // Pruned 2026-07-21 from 14-day session-retro data — 166 auto-loaded
-    // skills (113 from ~/.claude/skills + 53 from ~/.agents/skills) were
-    // adding ~8-16k tokens of dead context per session start. Only 30 were
-    // actually loaded in 14 days. Add new skills here as you need them.
+    // skills were adding ~8-16k tokens of dead context per session start.
+    // Add new skills here as you need them.
     "skill": {
       "*": "deny",
-      // Personal skills (~/.config/opencode/skills/)
-      "bens-voice": "allow",
+      // Generic skills
       "go-lsp-first": "allow",
       "session-retro": "allow",
-      // Moov engineering skills (curated, domain-relevant)
-      "moov-*": "allow",
-      // Spec Kitty skills (governance system in active use)
-      "spk-*": "allow",
-      // Go skills
       "go-style-guide": "allow",
-      // Review & writing skills (used in PR/ADR workflows)
-      "review": "allow",
-      "code-quality-review": "allow",
-      "jj-preflight": "allow",
-      "writing-linear-tickets": "allow",
       "writing-adrs": "allow",
-      "adversarial-squad": "allow",
-      // Testing & dev tools
       "write-tests-skill": "allow",
       "browser-automation": "allow",
       "skill-creator": "allow",
-      // Misc occasionally used
       "pdf": "allow",
-      "internal-comms": "allow",
       // Built-in
       "customize-opencode": "allow",
       "meet-the-agents": "allow"
@@ -337,10 +267,8 @@
       "cp *": "allow",
       "bash *": "allow",
       "gcloud compute *": "allow",
-      // Repo-local tool binaries used by make check and lint fixups.
+      // Repo-local tool binaries.
       "./bin/golangci-lint *": "allow",
-      "./custom-gcl *": "allow",
-      "infra-templater *": "allow",
       "git status": "allow",
       "git status *": "allow",
       "git diff *": "allow",
@@ -421,22 +349,15 @@
     // (allow/ask/deny) — per-URL maps are no longer valid here and break boot.
     "webfetch": "allow"
   },
-  // MCP servers. ALL disabled globally as of 2026-07-06 — their tool schemas
-  // (Notion/Honeycomb especially) added ~40-60k tokens to every session start,
-  // and a month of usage data showed most were rarely or never called.
-  // Re-enable per-project by adding to that repo's opencode.json:
+  // MCP servers. ALL disabled globally — their tool schemas add ~40-60k
+  // tokens to every session start. Re-enable per-project by adding to that
+  // repo's opencode.json:
   //   { "mcp": { "linear-server": { "enabled": true } } }
   // or per-session with `opencode --mcp linear-server`.
-  // (Slack MCP removed entirely 2026-07-06 — broken in opencode, 0 calls in a month.)
   "mcp": {
     "honeycomb": {
       "type": "remote",
       "url": "https://mcp.honeycomb.io/mcp",
-      "enabled": false
-    },
-    "agent-pipeline": {
-      "type": "remote",
-      "url": "http://127.0.0.1:9090/mcp",
       "enabled": false
     },
     "linear-server": {
@@ -447,16 +368,6 @@
     "notion": {
       "type": "remote",
       "url": "https://mcp.notion.com/mcp",
-      "enabled": false
-    },
-    // Sardine docs MCP. OAuth-gated (the /authed/ prefix redirects to the
-    // Sardine dashboard login the first time). After adding, run
-    //   opencode mcp auth sardine
-    // to complete the browser authorization. See
-    // https://docs.sardine.ai/guides/integration/developer-resources/docs-mcp.
-    "sardine": {
-      "type": "remote",
-      "url": "https://docs.sardine.ai/authed/mcp",
       "enabled": false
     }
   },
@@ -486,27 +397,12 @@
       }
     ]
   ],
-  // Custom agents. Trimmed 2026-07-21 from session-retro analysis (14-day
-  // window): removed fuse, ornith, basement, grok-fork (0-1 calls each).
-  // Added babysit (agent-pipeline polling) and pr-review (mechanical first-pass).
+  // Custom agents. Trimmed 2026-07-21 from session-retro analysis.
   "agent": {
     "codex-review": {
       "description": "Adversarial second-opinion review via GPT-5.5. Routes to OpenAI for an independent take on a diff, a tricky design call, or a stuck investigation.",
       "model": "openai/gpt-5.5",
       "prompt": "You are a security-focused adversarial reviewer. Identify vulnerabilities, logic errors, missing edge cases, and risky assumptions. Be specific and cite line numbers. Do not rubber-stamp."
-    },
-    "babysit": {
-      "description": "Poll agent-pipeline run status, summarize logs, and report completion or failure. Use for babysitting long-running agent-pipeline runs so the main session context stays clean.",
-      "mode": "subagent",
-      "model": "fireworks-ai/accounts/fireworks/routers/glm-5p2-fast",
-      "permission": {
-        "edit": "deny",
-        "write": "deny",
-        "bash": "deny",
-        "task": "deny",
-        "agent-pipeline_*": "allow"
-      },
-      "prompt": "You babysit agent-pipeline runs. Poll run status via agent-pipeline MCP tools (get_run_status, babysit, resume_run), read logs, and report concise status: which runs are in progress, completed, or failed, with the relevant error text and log lines for failures. Do not attempt fixes — just report. Keep summaries tight."
     },
     "pr-review": {
       "description": "First-pass mechanical PR review on a cheap model. Runs make check/lint/test, checks for missing tests, scope creep, and commit hygiene. Read-only. Use before the frontier-model deep review or codex-review adversarial pass.",
