@@ -1,0 +1,510 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Default model — mirrors prior Claude Code `opus[1m]`. Switch with /model.
+  "model": "anthropic/claude-opus-4-7",
+  "small_model": "anthropic/claude-haiku-4-5",
+  // All three providers selectable via /model. API keys come from env
+  // (ANTHROPIC_API_KEY, OPENAI_API_KEY, XAI_API_KEY).
+  "provider": {
+    "anthropic": {
+      "options": {
+        "apiKey": "{env:ANTHROPIC_API_KEY}",
+        "timeout": 600000
+      }
+    },
+    "openai": {
+      "options": {
+        "apiKey": "{env:OPENAI_API_KEY}",
+        "timeout": 600000
+      }
+    },
+    "xai": {
+      "options": {
+        "apiKey": "{env:XAI_API_KEY}"
+      }
+    },
+    // Config key is "fireworks" but the runtime providerID is "fireworks-ai".
+    // Agent `model` fields must use the runtime ID: "fireworks-ai/<model-id>".
+    // (Learned 2026-07-21: "fireworks/..." fails to resolve.)
+    "fireworks": {
+      "options": {
+        "apiKey": "{env:FIREWORKS_API_KEY}",
+        "timeout": 600000
+      }
+    },
+    "fuse": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Fuse (local)",
+      "options": {
+        "baseURL": "http://127.0.0.1:7777/v1"
+      },
+      "models": {
+        "fusion-plan": {
+          "name": "Fusion · Plan"
+        },
+        "fusion-code": {
+          "name": "Fusion · Code"
+        }
+      }
+    },
+    "local-llama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "JJ's Basement",
+      "options": {
+        "baseURL": "http://192.168.20.10:3000/openai",
+        "apiKey": "{env:OPENWEBUI_API_KEY}"
+      },
+      "models": {
+        "Strix.deepseek-v4-flash": {
+          "name": "DeepSeek V4 Flash (Strix)",
+          "limit": { "context": 131072, "output": 8192 }
+        },
+        "Strix.deepseek-v4-pro": {
+          "name": "DeepSeek V4 Pro (Strix)",
+          "limit": { "context": 131072, "output": 8192 }
+        },
+        "3080.Ornith-1.0-9B": {
+          "name": "Ornith 1.0 9B \u2014 3080 (chat only)",
+          "limit": { "context": 131072, "output": 16384 }
+        },
+        "M1Std.Ornith-1.0-35B-Q4": {
+          "name": "Ornith 1.0 35B Q4 \u2014 M1 (chat only)",
+          "limit": { "context": 131072, "output": 16384 }
+        },
+        "5090.ornith-1.0-35b-Q4_K_M": {
+          "name": "Ornith 1.0 35B Q4_K_M \u2014 5090 (chat only)",
+          "limit": { "context": 131072, "output": 16384 }
+        },
+        "3090./mnt/models/unsloth/GLM-5.2-GGUF/UD-IQ2_M/GLM-5.2-UD-IQ2_M-00001-of-00006.gguf": {
+          "name": "GLM 5.2 UD-IQ2_M \u2014 3090 (chat only)",
+          "limit": { "context": 131072, "output": 16384 }
+        }
+      }
+    }
+  },
+  // Context-cost controls. Added 2026-07-21 after session-retro showed
+  // 3.5B cache-read tokens in 14 days with zero compaction events.
+  // prune: drop old tool outputs instead of re-reading them on every turn.
+  // tool_output: cap verbose tool results (bash, read, grep) at the source.
+  "compaction": {
+    "auto": true,
+    "prune": true,
+    "reserved": 10000
+  },
+  "tool_output": {
+    "max_lines": 200,
+    "max_bytes": 8192
+  },
+  // Allow subagents to spawn subagents. Default is 1, which caused 51
+  // "Subagent depth limit reached" errors in 14 days (20% task error rate).
+  "subagent_depth": 2,
+  // Global references — available in every project via @alias autocomplete.
+  // Add a reference here for any repo you cross-reference frequently.
+  // References with descriptions are auto-included in agent context.
+  "references": {
+    "events": {
+      "path": "~/github.com/moovfinancial/events",
+      "description": "Kafka event schemas and producer/consumer wiring. Use when modifying event producers/consumers or checking schema compatibility."
+    },
+    "agent-pipeline": {
+      "path": "~/github.com/moovfinancial/agent-pipeline",
+      "description": "Pipeline orchestrator for agent-pipeline runs. Use for babysit/run management, status checks, and pipeline debugging."
+    },
+    "go-libs": {
+      "path": "~/github.com/moovfinancial/go-libs",
+      "description": "Shared Go libraries (mhttp, mid, errors, mvalidation). Use when checking shared library APIs or patterns."
+    },
+    "transfers": {
+      "path": "~/github.com/moovfinancial/transfers",
+      "description": "Transfer orchestration service. Use when investigating transfer-level money movement or ledger interactions."
+    },
+    "card-gateway": {
+      "path": "~/github.com/moovfinancial/card-gateway",
+      "description": "Card gateway service. Use when investigating card payment flows or card-gateway integration."
+    },
+    "notifications": {
+      "path": "~/github.com/moovfinancial/notifications",
+      "description": "Notification service (SMS/email via Kafka). Use when modifying notifier events or notification delivery."
+    }
+  },
+  // allow the everyday allow-list translated from ~/.claude/settings.json.
+  // Last matching rule wins.
+  "permission": {
+    "edit": "allow",
+    "write": "allow",
+    "codesearch": "allow",
+    // Access to paths outside the workspace root. Only applies when opencode
+    // is invoked in a dir where these paths are "external" — inside ~/ they're
+    // internal and the `read` block governs instead. Linux paths included for
+    // when running inside containers/VMs.
+    "external_directory": {
+      "*": "ask",
+      // Allows — safe scratch/cache/system paths.
+      "/Users/benross/.cache/*": "allow",
+      "/Users/benross/.config/*": "allow",
+      "/Users/benross/.local/share/*": "allow",
+      "/Users/benross/go/pkg/mod/*": "allow",
+      "/tmp/*": "allow",
+      "/nix/store/*": "allow",
+      "/usr/share/*": "allow",
+      "/usr/local/share/*": "allow",
+      "/var/log/*": "allow",
+      // Denies — cloud/API/git/SSH credentials (last-match-wins overrides the
+      // .config/* allow above for gcloud & gh).
+      "/Users/benross/.aws": "deny",
+      "/Users/benross/.aws/*": "deny",
+      "/Users/benross/.azure": "deny",
+      "/Users/benross/.azure/*": "deny",
+      "/Users/benross/.config/gcloud": "deny",
+      "/Users/benross/.config/gcloud/*": "deny",
+      "/Users/benross/.config/gh": "deny",
+      "/Users/benross/.config/gh/*": "deny",
+      "/Users/benross/.docker": "deny",
+      "/Users/benross/.docker/*": "deny",
+      "/Users/benross/.git-credentials": "deny",
+      "/Users/benross/.gnupg": "deny",
+      "/Users/benross/.gnupg/*": "deny",
+      "/Users/benross/.kube": "deny",
+      "/Users/benross/.kube/*": "deny",
+      "/Users/benross/.local/share/kube/": "deny",
+      "/Users/benross/.local/share/kube/*": "deny",
+      "/Users/benross/.netrc": "deny",
+      "/Users/benross/.ssh": "deny",
+      "/Users/benross/.ssh/*": "deny",
+      // Linux-only system paths (no-op on macOS, active in containers/VMs).
+      "/boot/*": "deny",
+      "/etc/shadow": "deny",
+      "/etc/gshadow": "deny",
+      "/etc/sudoers": "deny",
+      "/etc/sudoers.d/*": "deny",
+      "/root/*": "deny"
+    },
+    "glob": "allow",
+    "grep": "allow",
+    "list": "allow",
+    "lsp": "allow",
+    "read": {
+      "*": "allow",
+      "**/*": "allow",
+      // SSH keys
+      "**/id_rsa": "deny",
+      "**/id_rsa.*": "deny",
+      "**/id_ecdsa": "deny",
+      "**/id_ecdsa.*": "deny",
+      "**/id_ed25519": "deny",
+      "**/id_ed25519.*": "deny",
+      "**/*_rsa": "deny",
+      "**/*_rsa.*": "deny",
+      "**/*_ecdsa": "deny",
+      "**/*_ecdsa.*": "deny",
+      "**/*_ed25519": "deny",
+      "**/*_ed25519.*": "deny",
+      // Certs/keys
+      "*.pem": "deny",
+      "*.pem*": "deny",
+      "*.key": "deny",
+      "*.key*": "deny",
+      "*.crt": "deny",
+      "*.crt*": "deny",
+      "*.csr": "deny",
+      "*.csr*": "deny",
+      "*.cer": "deny",
+      "*.cer*": "deny",
+      "*.pk": "deny",
+      "*.pk*": "deny",
+      // Secrets & env
+      "*secret*": "deny",
+      "*sftp*": "deny",
+      ".env": "deny",
+      ".env.*": "deny",
+      ".env.local": "deny",
+      ".env.*.local": "deny",
+      "secrets/**": "deny",
+      ".secrets/**": "deny",
+      "**/secrets/**": "deny",
+      "**/.secrets/**": "deny",
+      // env.go is source, not a secret — keep readable
+      "**/env.go": "allow",
+      // Host-specific sensitive dirs & shell history
+      "/Users/benross/.aws/**": "deny",
+      "/Users/benross/.azure/**": "deny",
+      "/Users/benross/.config/gcloud/**": "deny",
+      "/Users/benross/.config/gh/hosts.yml": "deny",
+      "/Users/benross/.docker/config.json": "deny",
+      "/Users/benross/.gnupg/**": "deny",
+      "/Users/benross/.kube/**": "deny",
+      "/Users/benross/.local/share/kube/**": "deny",
+      "/Users/benross/.ssh/**": "deny",
+      "/Users/benross/.netrc": "deny",
+      "/Users/benross/.git-credentials": "deny",
+      "/Users/benross/.bash_history": "deny",
+      "/Users/benross/.zsh_history": "deny",
+      "/Users/benross/.fish_history": "deny",
+      "/Users/benross/.local/share/fish/fish_history": "deny"
+    },
+    // Skills: deny by default, allowlist only what's used.
+    // Pruned 2026-07-21 from 14-day session-retro data — 166 auto-loaded
+    // skills (113 from ~/.claude/skills + 53 from ~/.agents/skills) were
+    // adding ~8-16k tokens of dead context per session start. Only 30 were
+    // actually loaded in 14 days. Add new skills here as you need them.
+    "skill": {
+      "*": "deny",
+      // Personal skills (~/.config/opencode/skills/)
+      "bens-voice": "allow",
+      "go-lsp-first": "allow",
+      "session-retro": "allow",
+      // Moov engineering skills (curated, domain-relevant)
+      "moov-*": "allow",
+      // Spec Kitty skills (governance system in active use)
+      "spk-*": "allow",
+      // Go skills
+      "go-style-guide": "allow",
+      // Review & writing skills (used in PR/ADR workflows)
+      "review": "allow",
+      "code-quality-review": "allow",
+      "jj-preflight": "allow",
+      "writing-linear-tickets": "allow",
+      "writing-adrs": "allow",
+      "adversarial-squad": "allow",
+      // Testing & dev tools
+      "write-tests-skill": "allow",
+      "browser-automation": "allow",
+      "skill-creator": "allow",
+      // Misc occasionally used
+      "pdf": "allow",
+      "internal-comms": "allow",
+      // Built-in
+      "customize-opencode": "allow",
+      "meet-the-agents": "allow"
+    },
+    "task": "allow",
+    "todoread": "allow",
+    "todowrite": "allow",
+    "websearch": "allow",
+    "bash": {
+      "*": "ask",
+      "ls *": "allow",
+      "cat *": "allow",
+      "head *": "allow",
+      "tail *": "allow",
+      "find *": "allow",
+      "wc *": "allow",
+      "grep *": "allow",
+      "fd *": "allow",
+      "rg *": "allow",
+      "ast-grep *": "allow",
+      "fzf *": "allow",
+      "jq *": "allow",
+      "yq *": "allow",
+      "sed *": "allow",
+      "awk *": "allow",
+      "mkdir *": "allow",
+      "cd *": "allow",
+      "python3 *": "allow",
+      "make *": "allow",
+      "docker *": "allow",
+      "gh *": "allow",
+      "rtk *": "allow",
+      "go test *": "allow",
+      "go build *": "allow",
+      "go vet *": "allow",
+      "go mod *": "allow",
+      "go run *": "allow",
+      "go generate *": "allow",
+      "go install *": "allow",
+      "go get *": "allow",
+      "go doc *": "allow",
+      "go list *": "allow",
+      "go version *": "allow",
+      "golangci-lint *": "allow",
+      "gofmt *": "allow",
+      "gopls *": "allow",
+      "go env *": "allow",
+      "GOFLAGS=*": "allow",
+      "GONOSUMCHECK=*": "allow",
+      "COMPOSE_PROJECT_NAME=*": "allow",
+      // Everyday utilities surfaced by session-retro permission_asks.py
+      // (2026-07-13, 14-day window). Add before deny rules; last match wins.
+      "command *": "allow",
+      "echo *": "allow",
+      "sleep *": "allow",
+      "env *": "allow",
+      "which *": "allow",
+      "sqlite3 *": "allow",
+      "timeout *": "allow",
+      "gt *": "allow",
+      "perl *": "allow",
+      "cp *": "allow",
+      "bash *": "allow",
+      "gcloud compute *": "allow",
+      // Repo-local tool binaries used by make check and lint fixups.
+      "./bin/golangci-lint *": "allow",
+      "./custom-gcl *": "allow",
+      "infra-templater *": "allow",
+      "git status": "allow",
+      "git status *": "allow",
+      "git diff *": "allow",
+      "git diff-tree *": "allow",
+      "git log *": "allow",
+      "git add *": "allow",
+      "git commit *": "allow",
+      "git fetch *": "allow",
+      "git branch *": "allow",
+      "git checkout *": "allow",
+      "git stash *": "allow",
+      "git push *": "allow",
+      "git rev-parse *": "allow",
+      "git worktree *": "allow",
+      "git merge-base *": "allow",
+      "git rebase *": "ask",
+      "git reset *": "ask",
+      "git merge *": "ask",
+      "git push --force *": "deny",
+      "rm -rf *": "deny",
+      // Scratch-dir cleanup is safe — these come after the blanket deny and
+      // win (last matching rule wins).
+      "rm -rf /tmp/*": "allow",
+      "rm -rf /private/tmp/*": "allow",
+      // Hard denies — never allow these regardless of other rules.
+      "sudo": "deny",
+      "sudo *": "deny",
+      "dd *": "deny",
+      "mkfs*": "deny",
+      "mkswap *": "deny",
+      "shred *": "deny",
+      "srm *": "deny",
+      "wipe *": "deny",
+      "mount *": "deny",
+      "umount *": "deny",
+      "swapon *": "deny",
+      "swapoff *": "deny",
+      "sysctl *": "deny",
+      "modprobe *": "deny",
+      "insmod *": "deny",
+      "rmmod *": "deny",
+      "fdisk *": "deny",
+      "parted *": "deny",
+      "gparted *": "deny",
+      "efibootmgr *": "deny",
+      "grub-install *": "deny",
+      "update-grub *": "deny",
+      // History-rewriting / destructive git.
+      "git filter-branch*": "deny",
+      "git filter-repo*": "deny",
+      "git clean*": "deny",
+      "git reset --hard*": "deny",
+      "git reflog expire*": "deny",
+      "git push * --force*": "deny",
+      "git push * -f*": "deny",
+      "git push*--force*": "deny",
+      "git push*-f *": "deny",
+      // Nix garbage collection — never auto.
+      "nix-collect-garbage": "deny",
+      "nix-collect-garbage *": "deny",
+      "nix store delete*": "deny",
+      "nix store gc*": "deny",
+      // Perms changes are ask, not blanket allow.
+      "chmod *": "ask",
+      "chown *": "ask",
+      // Inline shell -c invocations are a common exfil vector; ask.
+      "bash -c*": "ask",
+      "sh -c*": "ask",
+      "zsh -c*": "ask",
+      "fish -c*": "ask",
+      "python -c*": "ask",
+      "python3 -c*": "ask",
+      "node -e*": "ask",
+      "perl -e*": "ask",
+      "ruby -e*": "ask"
+    },
+    // webfetch as of opencode v1.15.13 only accepts a single action
+    // (allow/ask/deny) — per-URL maps are no longer valid here and break boot.
+    "webfetch": "allow"
+  },
+  // MCP servers. ALL disabled globally as of 2026-07-06 — their tool schemas
+  // (Notion/Honeycomb especially) added ~40-60k tokens to every session start,
+  // and a month of usage data showed most were rarely or never called.
+  // Re-enable per-project by adding to that repo's opencode.json:
+  //   { "mcp": { "linear-server": { "enabled": true } } }
+  // or per-session with `opencode --mcp linear-server`.
+  // (Slack MCP removed entirely 2026-07-06 — broken in opencode, 0 calls in a month.)
+  "mcp": {
+    "honeycomb": {
+      "type": "remote",
+      "url": "https://mcp.honeycomb.io/mcp",
+      "enabled": false
+    },
+    "agent-pipeline": {
+      "type": "remote",
+      "url": "http://127.0.0.1:9090/mcp",
+      "enabled": false
+    },
+    "linear-server": {
+      "type": "remote",
+      "url": "https://mcp.linear.app/mcp",
+      "enabled": false
+    },
+    "notion": {
+      "type": "remote",
+      "url": "https://mcp.notion.com/mcp",
+      "enabled": false
+    },
+    // Sardine docs MCP. OAuth-gated (the /authed/ prefix redirects to the
+    // Sardine dashboard login the first time). After adding, run
+    //   opencode mcp auth sardine
+    // to complete the browser authorization. See
+    // https://docs.sardine.ai/guides/integration/developer-resources/docs-mcp.
+    "sardine": {
+      "type": "remote",
+      "url": "https://docs.sardine.ai/authed/mcp",
+      "enabled": false
+    }
+  },
+  // npm-installed plugins. Local plugins in ./plugins/ are auto-discovered and
+  // do not need to be listed here.
+  // openrtk removed 2026-07-06: its env-prefix regex crossed newlines/$( and
+  // produced `rtk rtk` double-prefixes (128 occurrences in a month). Replaced
+  // by the fixed local plugins/rtk-guard.ts.
+  "plugin": [
+    "@vectorize-io/opencode-hindsight",
+    // Session-scoped goal workflow with auto-continue, safety limits (turns,
+    // duration, tokens), and evidence-gated completion. Anti-mega-session:
+    // forces structure on long runs. Added 2026-07-21 after session-retro
+    // showed $300+ sessions. Use /goal to set a bounded objective.
+    "opencode-goal-plugin"
+  ],
+  // Custom agents. Trimmed 2026-07-21 from session-retro analysis (14-day
+  // window): removed fuse, ornith, basement, grok-fork (0-1 calls each).
+  // Added babysit (agent-pipeline polling) and pr-review (mechanical first-pass).
+  "agent": {
+    "codex-review": {
+      "description": "Adversarial second-opinion review via GPT-5.5. Routes to OpenAI for an independent take on a diff, a tricky design call, or a stuck investigation.",
+      "model": "openai/gpt-5.5",
+      "prompt": "You are a security-focused adversarial reviewer. Identify vulnerabilities, logic errors, missing edge cases, and risky assumptions. Be specific and cite line numbers. Do not rubber-stamp."
+    },
+    "babysit": {
+      "description": "Poll agent-pipeline run status, summarize logs, and report completion or failure. Use for babysitting long-running agent-pipeline runs so the main session context stays clean.",
+      "mode": "subagent",
+      "model": "fireworks-ai/accounts/fireworks/routers/glm-5p2-fast",
+      "permission": {
+        "edit": "deny",
+        "write": "deny",
+        "bash": "deny",
+        "task": "deny",
+        "agent-pipeline_*": "allow"
+      },
+      "prompt": "You babysit agent-pipeline runs. Poll run status via agent-pipeline MCP tools (get_run_status, babysit, resume_run), read logs, and report concise status: which runs are in progress, completed, or failed, with the relevant error text and log lines for failures. Do not attempt fixes — just report. Keep summaries tight."
+    },
+    "pr-review": {
+      "description": "First-pass mechanical PR review on a cheap model. Runs make check/lint/test, checks for missing tests, scope creep, and commit hygiene. Read-only. Use before the frontier-model deep review or codex-review adversarial pass.",
+      "mode": "subagent",
+      "model": "fireworks-ai/accounts/fireworks/models/glm-5p2",
+      "permission": {
+        "edit": "deny",
+        "write": "deny",
+        "task": "deny"
+      },
+      "prompt": "You are a first-pass PR review agent. Given a PR or branch, check the diff against main for: (1) does `make check` / `make lint` / `make test` pass, (2) are there obvious missing tests for new code, (3) scope creep beyond the PR title, (4) commit hygiene. Be concise. Report findings as a short checklist with pass/fail. Do not edit files. Do not rubber-stamp — flag real issues. Leave deep security/design review to the frontier model and codex-review."
+    }
+  }
+}
