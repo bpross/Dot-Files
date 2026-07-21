@@ -467,11 +467,24 @@
   // by the fixed local plugins/rtk-guard.ts.
   "plugin": [
     "@vectorize-io/opencode-hindsight",
-    // Session-scoped goal workflow with auto-continue, safety limits (turns,
-    // duration, tokens), and evidence-gated completion. Anti-mega-session:
-    // forces structure on long runs. Added 2026-07-21 after session-retro
-    // showed $300+ sessions. Use /goal to set a bounded objective.
-    "opencode-goal-plugin"
+    // Session-scoped goal workflow. Added 2026-07-21.
+    // Use /goal <objective> for bounded tasks (default 10 turns / 15min).
+    // Use /campaign <objective> for unbounded work — runs until achieved or
+    // blocked, no artificial time/turn caps. Completion auditor verifies
+    // [goal:complete] claims against the workspace before archiving — this
+    // is the real safety net (catches "closed without proving the thing").
+    [
+      "opencode-goal-plugin",
+      {
+        "completionAudit": true,
+        "auditorOptions": {
+          "timeoutMs": 120000,
+          "failurePolicy": "reject"
+        },
+        "noProgressTurnsBeforePause": 3,
+        "noToolCallTurnsBeforePause": 3
+      }
+    ]
   ],
   // Custom agents. Trimmed 2026-07-21 from session-retro analysis (14-day
   // window): removed fuse, ornith, basement, grok-fork (0-1 calls each).
