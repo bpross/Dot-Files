@@ -7,7 +7,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: "Benjamin Cane"
-  version: "0.1"
+  version: "0.2"
 ---
 
 # Go Style Guide Skill
@@ -31,6 +31,7 @@ reviews, and architecture decisions.
 - Keep packages reusable: no hidden globals, no default logging, no surprise side effects.
 - Coverage is a signal, not proof; test edge cases and misuse paths, not just happy paths.
 - Follow "accept interfaces, return structs"; consumers usually define interfaces, shared contract packages are a special case.
+- Climb the simplicity ladder before writing new machinery: need → reuse (repo, go-libs) → stdlib → language feature → existing dep → minimum code.
 - Keep `main.go` thin; follow existing repo layout conventions rather than forcing one directory shape.
 - Benchmark hot paths before claiming wins, and run concurrency code with `-race`.
 - Maintain contracts such as function signatures, config shape, error behavior, and doc comments; they are as important as the code itself.
@@ -92,6 +93,7 @@ Follow this workflow when using the skill for implementation work:
 | Errors | Use sentinels for durable branching; wrap with `%w` or `errors.Join`; keep `recover` at app boundaries | `references/ERRORS.md` |
 | Logging | Packages do not log by default; hot-path logging is a performance decision | `references/LOGGING.md` |
 | Interfaces | "Accept interfaces, return structs"; consumers usually define interfaces | `references/INTERFACES.md` |
+| Simplicity | Ladder before new machinery: need, existing code, stdlib, language, existing dep, then minimum code | The Simplicity Ladder section |
 | Documentation | Write idiomatic godoc and durable comments; never add agent-context comments | `references/DOCUMENTATION.md` |
 | Layout | Keep packages shallow, avoid junk drawers, and follow repo conventions | `references/LAYOUT.md` |
 | Entry Points | `main.go` is wiring only | `references/LAYOUT.md` |
@@ -112,6 +114,8 @@ Follow this workflow when using the skill for implementation work:
 - Forcing a house directory layout onto repos that already have clear conventions.
 - Loading every reference document before you know which topic the task touches.
 - Shipping changes that claim performance wins without benchmarks or concurrency safety without `-race`.
+- Writing a new helper when the repo, go-libs, or the standard library already has one.
+- Cutting validation or error handling in the name of simplicity.
 
 ---
 
@@ -151,6 +155,27 @@ Follow this workflow when using the skill for implementation work:
 
 - Use package boundaries and entry points as architectural guardrails.
 - Follow established repo conventions when they are clear.
+
+### The simplicity ladder
+
+Before writing new machinery, stop at the first rung that holds:
+
+1. Does it need to exist at all? Speculative need — skip it and say so.
+2. Does this repo or go-libs already provide it? Search before writing;
+   re-implementing an existing helper is the most common waste.
+3. Does the standard library cover it? (`errgroup`, `strings`, `regexp`,
+   `errors`)
+4. Does the language cover it? Generics, embedding, `iota` — before a new
+   dependency.
+5. Does a dependency already in `go.mod` cover it? Never add one for what
+   a few lines can do.
+6. Can it be one line?
+7. Only then: the minimum code that works.
+
+The ladder shortens the solution, never the reading. Trace the flow and
+every file the change touches first (Execution Protocol step 1), then
+climb. Never apply the ladder to input validation, error handling that
+prevents data loss, or security measures — those are structure, not fat.
 
 ---
 
@@ -268,6 +293,8 @@ See: `references/ERRORS.md`
 - Coverage is a signal, not proof; confidence comes from meaningful assertions
   and edge cases.
 - Test defensive behavior, not just the current happy path.
+- Non-trivial logic leaves at least one runnable check behind; trivial
+  one-liners need none.
 - Use `go test -fuzz` for parsers, decoders, and other input-heavy code.
 - Use `TestMain` only for true package-wide lifecycle setup/teardown.
 - Run `-race` in CI for concurrency-sensitive code.
